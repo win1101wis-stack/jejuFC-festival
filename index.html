@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>제주-아스날 FC 글로벌 친선경기 공식 랜딩페이지</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        :root {
+            --primary: #FF6B00;    /* 제주 오렌지 */
+            --secondary: #E41B12;  /* 아스날 레드 */
+            --dark: #1A1A1E;
+            --light: #F8F9FA;
+            --white: #FFFFFF;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Pretendard', -apple-system, sans-serif; }
+        html { scroll-behavior: smooth; }
+        body { background-color: var(--light); color: var(--dark); overflow-x: hidden; }
+
+        /* P5.js 화려한 엮은 공 마우스 레이어 */
+        #p5-canvas {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none; z-index: 9999;
+        }
+
+        /* 1. Intro 3D 애니메이션 영역 */
+        #intro-container {
+            position: relative; width: 100vw; height: 100vh;
+            background: linear-gradient(135deg, #FFF5EE, #F0F4FF);
+            overflow: hidden;
+        }
+        #intro-ui {
+            position: absolute; top: 8%; left: 50%; transform: translateX(-50%);
+            text-align: center; z-index: 10; pointer-events: none;
+            width: 100%;
+        }
+        #intro-ui h1 { font-size: 2.5rem; font-weight: 900; color: var(--dark); text-shadow: 0 4px 12px rgba(255,255,255,0.9); }
+        #intro-ui p { font-size: 1.1rem; color: #555; font-weight: 600; margin-top: 5px; }
+
+        /* 2. 메인 랜딩페이지 네비게이션 */
+        header {
+            position: sticky; top: 0; background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px); border-bottom: 1px solid #E2E8F0;
+            z-index: 100; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .nav-container {
+            max-width: 1200px; margin: 0 auto; display: flex;
+            justify-content: space-between; align-items: center; padding: 20px;
+        }
+        .logo { display: flex; align-items: center; gap: 10px; font-size: 1.4rem; font-weight: 800; color: var(--dark); text-decoration: none; }
+        nav { display: flex; gap: 30px; }
+        nav a { text-decoration: none; color: #4A5568; font-weight: 600; transition: color 0.2s; font-size: 1.05rem; }
+        nav a:hover { color: var(--primary); }
+
+        /* 공통 섹션 스타일 */
+        section { padding: 100px 20px; max-width: 1200px; margin: 0 auto; }
+        .section-title { font-size: 2.5rem; font-weight: 800; text-align: center; margin-bottom: 60px; color: var(--dark); }
+        .section-title span { color: var(--primary); }
+
+        /* 3. 행사 소개 섹션 */
+        .intro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: center; }
+        .intro-text h3 { font-size: 1.8rem; margin-bottom: 20px; line-height: 1.4; }
+        .intro-text p { color: #4A5568; line-height: 1.8; margin-bottom: 15px; font-size: 1.1rem; }
+        .intro-img { display: flex; justify-content: center; align-items: center; }
+
+        /* 4. 경기 일정 및 티켓 안내 섹션 */
+        .info-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+        .card { background: var(--white); border-radius: 16px; padding: 40px 30px; text-align: center; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); border: 1px solid #EDF2F7; }
+        .card svg { margin-bottom: 20px; }
+        .card h4 { font-size: 1.4rem; margin-bottom: 15px; }
+        .card p { color: #718096; line-height: 1.6; }
+
+        /* 5. 찾아오는 길 섹션 */
+        #map { width: 100%; height: 450px; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); margin-top: 20px; z-index: 1; }
+        .map-info { display: grid; grid-template-columns: 1fr 2fr; gap: 30px; margin-bottom: 20px; }
+        .map-desc { background: var(--white); padding: 30px; border-radius: 16px; border: 1px solid #EDF2F7; display: flex; flex-direction: column; justify-content: center; }
+        .map-desc h4 { font-size: 1.2rem; margin-bottom: 10px; color: var(--primary); }
+        .map-desc p { color: #4A5568; line-height: 1.6; margin-bottom: 15px; }
+
+        /* 6. 접수하기 섹션 */
+        .form-container { max-width: 600px; margin: 0 auto; background: var(--white); padding: 50px; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.05); }
+        .form-group { margin-bottom: 25px; }
+        .form-group label { display: block; font-weight: 600; margin-bottom: 8px; color: #4A5568; }
+        .form-group input, .form-group select { width: 100%; padding: 14px; border: 1px solid #CBD5E0; border-radius: 8px; font-size: 1rem; outline: none; transition: border-color 0.2s; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--primary); }
+        .submit-btn { width: 100%; background: var(--primary); color: var(--white); border: none; padding: 16px; font-size: 1.1rem; font-weight: 700; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
+        .submit-btn:hover { background: #E05E00; }
+
+        footer { background: var(--dark); color: #A0AEC0; padding: 40px 20px; text-align: center; font-size: 0.95rem; }
+    </style>
+</head>
+<body>
+
+    <div id="p5-canvas"></div>
+
+    <div id="intro-container">
+        <div id="intro-ui">
+            <h1 id="intro-title">🦖 유니폼 입은 공룡 VS 신발 신은 감규리 🍊</h1>
+            <p id="intro-sub">화려한 컬러 엮은 볼을 두고 펼쳐지는 짜릿한 명승부!</p>
+        </div>
+    </div>
+
+    <header id="main-header">
+        <div class="nav-container">
+            <a href="#" class="logo">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="16" cy="18" r="12" fill="#FF6B00"/>
+                    <path d="M16 6C16 6 15 2 12 2" stroke="#2B8A3E" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M15 6C17 4.5 21 4 21 4" stroke="#4CAF50" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                JEJU x ARSENAL
+            </a>
+            <nav>
+                <a href="#intro">행사 소개</a>
+                <a href="#schedule">경기 일정</a>
+                <a href="#map-section">찾아오는 길</a>
+                <a href="#register">사전 접수하기</a>
+            </nav>
+        </div>
+    </header>
+
+    <section id="intro">
+        <h2 class="section-title">글로벌 친선경기 <span>행사 소개</span></h2>
+        <div class="intro-grid">
+            <div class="intro-text">
+                <h3>제주월드컵경기장에서 펼쳐지는<br>빅매치의 설렘을 느껴보세요!</h3>
+                <p>제주특별자치도와 프리미어리그 전통의 명문 구단 아스날 FC가 도민 축구 인프라 교류 및 글로벌 스포츠 브랜딩을 위해 손을 잡았습니다.</p>
+                <p>이번 친선경기는 단순한 스포츠 이벤트를 넘어 제주 유소년 드림 축구 클리닉, 하프타임 K-POP 대형 공연, 전통 해녀 퍼포먼스 등 제주의 멋과 세계적 팬덤이 결합된 화려한 복합 문화 페스티벌로 꾸며집니다.</p>
+            </div>
+            <div class="intro-img">
+                <svg width="400" height="300" viewBox="0 0 400 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="400" height="300" rx="20" fill="#F0F4FF"/>
+                    <path d="M20 260 H380" stroke="#4CAF50" stroke-width="8" stroke-linecap="round"/>
+                    
+                    <path d="M60 250 C60 170 120 170 120 250 Z" fill="#4CAF50"/>
+                    <circle cx="105" cy="150" r="25" fill="#4CAF50"/>
+                    <path d="M110 155 Q125 155 120 145" stroke="#FFFFFF" stroke-width="3" fill="none"/>
+                    <rect x="75" y="195" width="40" height="45" rx="5" fill="#FFFFFF"/>
+                    <text x="88" y="230" fill="#2B5B84" font-size="28" font-weight="900">2</text>
+                    
+                    <circle cx="300" cy="200" r="45" fill="#FF6B00"/>
+                    <circle cx="285" cy="190" r="10" fill="#FFFFFF"/> <circle cx="285" cy="190" r="5" fill="#000000"/>
+                    <circle cx="315" cy="190" r="10" fill="#FFFFFF"/> <circle cx="315" cy="190" r="5" fill="#000000"/>
+                    <path d="M285 215 Q300 235 315 215" stroke="#FFFFFF" stroke-width="4" fill="none"/>
+                    <path d="M300 155 Q310 135 330 140" stroke="#1B5E20" stroke-width="4" fill="none"/>
+                    <circle cx="245" cy="200" r="12" fill="#FFFFFF" stroke="#DDD"/>
+                    <circle cx="355" cy="200" r="12" fill="#FFFFFF" stroke="#DDD"/>
+                    <rect x="270" y="245" width="22" height="15" rx="5" fill="#FF3D00"/>
+                    <rect x="310" y="245" width="22" height="15" rx="5" fill="#FF3D00"/>
+
+                    <circle cx="200" cy="180" r="28" fill="none" stroke="#1A1A1E" stroke-width="1.5"/>
+                    <path d="M180 165 L220 195" stroke="#FF1493" stroke-width="4" opacity="0.8"/>
+                    <path d="M175 185 L225 175" stroke="#00BFFF" stroke-width="4" opacity="0.8"/>
+                    <path d="M190 155 L210 205" stroke="#FFD700" stroke-width="4" opacity="0.8"/>
+                    <path d="M215 160 L185 200" stroke="#9370DB" stroke-width="4" opacity="0.8"/>
+                </svg>
+            </div>
+        </div>
+    </section>
+
+    <section id="schedule" style="background: #FFF; max-width: 100vw; width: 100%;">
+        <div style="max-width: 1200px; margin: 0 auto; padding: 0 20px;">
+            <h2 class="section-title">주요 <span>행사 안내</span></h2>
+            <div class="info-cards">
+                <div class="card">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                    <h4>경기 일정</h4>
+                    <p>2026년 10월 중순 개최 예정<br>(A매치 국제 휴식기 활용한 빅매치 편성)</p>
+                </div>
+                <div class="card">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 0 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><line x1="13" y1="5" x2="13" y2="19"></line></svg>
+                    <h4>입장권 안내</h4>
+                    <p>도민 특별 50% 할인 혜택 제공<br>온라인 사전 예매 대시보드 오픈 예정</p>
+                </div>
+                <div class="card">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#FF6B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7Z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7Z"></path></svg>
+                    <h4>부대 행사</h4>
+                    <p>아스날 레전드 스쿼드 축구 클리닉<br>제주 전통 해녀 오프닝 공연</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="map-section">
+        <h2 class="section-title">경기장 <span>찾아오는 길</span></h2>
+        <div class="map-info">
+            <div class="map-desc">
+                <h4>제주월드컵경기장</h4>
+                <p><strong>주소:</strong> 제주특별자치도 서귀포시 법환동 914</p>
+                <p>셔틀버스가 공항 및 주요 거점(제주 시청, 서귀포 광장)에서 경기 당일 10분 간격으로 상시 운행됩니다.</p>
+            </div>
+            <div class="map-desc" style="background: #FFF4EE; border-color: #FFE2D1;">
+                <h4>🅿️ 주차 이용 안내</h4>
+                <p>경기장 내부 인파 밀집 우려로 가급적 대중교통 이용을 권장하며, 차량 등록은 필수입니다.</p>
+            </div>
+        </div>
+        <div id="map"></div>
+    </section>
+
+    <section id="register">
+        <h2 class="section-title">사전 관람 <span>신청 및 알림 접수</span></h2>
+        <div class="form-container">
+            <form id="signup-form" onsubmit="alert('사전 접수가 완료되었습니다!'); return false;">
+                <div class="form-group">
+                    <label for="username">신청자 성명</label>
+                    <input type="text" id="username" placeholder="홍길동" required>
+                </div>
+                <div class="form-group">
+                    <label for="phone">연락처 (- 제외)</label>
+                    <input type="tel" id="phone" placeholder="01012345678" required>
+                </div>
+                <div class="form-group">
+                    <label for="residence">거주 지역 선별</label>
+                    <select id="residence">
+                        <option value="jeju">제주도 도민 (50% 우대인증 대상)</option>
+                        <option value="other">타 지역 및 해외 인바운드</option>
+                    </select>
+                </div>
+                <button type="submit" class="submit-btn">티켓 오픈 사전 알림 신청하기</button>
+            </form>
+        </div>
+    </section>
+
+    <footer>
+        <p>© 2026 제주특별자치도청 문화예술과스포츠교류단. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        /*********************************************************
+         * 1. P5.js : 첫번째 사진 스타일의 화려한 엮은 공 마우스 이펙트
+         *********************************************************/
+        new p5(function(p) {
+            let ballX, ballY;
+            let targetX = 0, targetY = 0;
+            let easing = 0.07;      
+            let ballSize = 65;      // 첫 번째 사진 느낌을 내기 위해 크기를 시원하게 조절
+            
+            let bounceY = 0;
+            let gravity = 0.45;
+            let jumpStrength = -13;
+            let yVelocity = 0;
+
+            p.setup = function() {
+                let canvas = p.createCanvas(p.windowWidth, p.windowHeight);
+                canvas.parent('p5-canvas');
+                ballX = p.width / 2;
+                ballY = p.height / 2;
+                p.noFill();
+            };
+
+            p.draw = function() {
+                p.clear();
+
+                targetX = p.mouseX;
+                targetY = p.mouseY;
+
+                ballX += (targetX - ballX) * easing;
+                ballY += (targetY - ballY) * easing;
+
+                yVelocity += gravity;
+                bounceY += yVelocity;
+
+                if (bounceY > 0) {
+                    bounceY = 0;
+                    yVelocity = jumpStrength; 
+                }
+
+                p.push();
+                p.translate(ballX, ballY + bounceY);
+                
+                // 마우스 속도 기반 리얼 회전 회전각 연산
+                let rotation = (p.mouseX - ballX) * 0.04;
+                p.rotate(rotation);
+
+                // 🎨 사진 기반 시각화: 내부가 비치고 화려한 원색 스트랩들이 교차되어 엮인 입체 구체 구조
+                p.strokeWeight(4);
+                
+                // 외곽 메탈 와이어 프레임선
+                p.stroke(80, 80, 80, 150);
+                p.ellipse(0, 0, ballSize, ballSize);
+                p.ellipse(0, 0, ballSize, ballSize * 0.4);
+
+                // 교차하는 유색 밴드 묘사 (핫핑크, 스카이블루, 옐로우, 퍼플)
+                p.stroke('#FF1493'); // 핫핑크 밴드
+                p.line(-ballSize*0.4, -ballSize*0.2, ballSize*0.4, ballSize*0.3);
+                
+                p.stroke('#00BFFF'); // 블루 밴드
+                p.line(-ballSize*0.3, ballSize*0.3, ballSize*0.3, -ballSize*0.4);
+                
+                p.stroke('#FFD700'); // 골드 옐로우 밴드
+                p.line(-ballSize*0.4, 0, ballSize*0.2, ballSize*0.4);
+                
+                p.stroke('#9370DB'); // 퍼플 밴드
+                p.line(0, -ballSize*0.4, -ballSize*0.2, ballSize*0.4);
+                
+                p.stroke('#4682B4'); // 청록 밴드
+                p.line(ballSize*0.4, -ballSize*0.1, -ballSize*0.4, -ballSize*0.2);
+
+                // 오각형 내부 빈 코어 라인 처리
+                p.stroke(100, 100, 100, 90);
+                p.strokeWeight(2);
+                p.rectMode(p.CENTER);
+                p.rect(0, 0, ballSize * 0.3, ballSize * 0.3, 4);
+
+                p.pop();
+            };
+
+            p.windowResized = function() {
+                p.resizeCanvas(p.windowWidth, p.windowHeight);
+            };
+        });
+
+
+        /*********************************************************
+         * 2. Three.js : 두 캐릭터(2번 공룡 vs 장갑&신발 감규리)의 격돌 애니메이션
+         *********************************************************/
+        let scene, camera, renderer, gonnarsaurus, gamgyuri, ball;
+        let introTimeline = 0;
+        let isTransitioned = false;
+        let fireworks = [];
+
+        function initThree() {
+            const container = document.getElementById('intro-container');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xF5F9FF); 
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(0, 5, 12);
+            camera.lookAt(0, 1.2, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            // 화사한 무대 조명
+            const ambient = new THREE.AmbientLight(0xffffff, 0.95);
+            scene.add(ambient);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.45);
+            dirLight.position.set(5, 12, 6);
+            scene.add(dirLight);
+
+            // 잔디구장 및 골대
+            const field = new THREE.Mesh(new THREE.PlaneGeometry(25, 35), new THREE.MeshStandardMaterial({ color: 0x55B860 }));
+            field.rotation.x = -Math.PI / 2;
+            scene.add(field);
+
+            const goalGroup = new THREE.Group();
+            const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const leftPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.5), postMat); leftPost.position.set(-3, 1.75, -7);
+            const rightPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.5), postMat); rightPost.position.set(3, 1.75, -7);
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6), postMat); bar.rotation.z = Math.PI/2; bar.position.set(0, 3.5, -7);
+            goalGroup.add(leftPost, rightPost, bar);
+            scene.add(goalGroup);
+
+
+            // 🦖 [사진 반영 1]: 등번호 2번 흰색 민소매 유니폼을 입은 초록색 공룡
+            gonnarsaurus = new THREE.Group();
+            const dinoGreen = new THREE.MeshStandardMaterial({ color: 0x4CAF50, roughness: 0.6 });
+            const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            
+            // 공룡 몸통 및 긴 꼬리 표현
+            const gBody = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.5, 16), dinoGreen); gBody.position.y = 0.75; gonnarsaurus.add(gBody);
+            const gTail = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.2, 16), dinoGreen); gTail.position.set(-0.6, 0.3, -0.5); gTail.rotation.set(0.4, 0, -0.5); gonnarsaurus.add(gTail);
+            
+            // 공룡 머리 & 주둥이
+            const gHead = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), dinoGreen); gHead.position.set(0, 1.6, 0.2); gonnarsaurus.add(gHead);
+            const gMouth = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.5), dinoGreen); gMouth.position.set(0, 1.5, 0.5); gonnarsaurus.add(gMouth);
+
+            // 🎽 흰색 2번 유니폼 상의 입히기 
+            const gShirt = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.58, 0.7, 16), whiteMat); gShirt.position.y = 0.9; gonnarsaurus.add(gShirt);
+
+            // 동적 텍스처 대신 3D 실린더 조각 조합으로 등번호 '2' 입체 구현
+            const numGroup = new THREE.Group();
+            const numMat = new THREE.MeshBasicMaterial({ color: 0x2B5B84 });
+            const n1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.05), numMat); n1.position.set(0, 0.95, 0.55);
+            const n2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.05), numMat); n2.position.set(0.07, 0.85, 0.55);
+            const n3 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.05), numMat); n3.position.set(0, 0.75, 0.55);
+            const n4 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 0.05), numMat); n4.position.set(-0.07, 0.65, 0.55);
+            const n5 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.05), numMat); n5.position.set(0, 0.55, 0.55);
+            numGroup.add(n1, n2, n3, n4, n5); numGroup.position.y = 0.1;
+            gonnarsaurus.add(numGroup);
+
+            gonnarsaurus.position.set(-2.5, 0, 2); 
+            scene.add(gonnarsaurus);
+
+
+            // 🍊 [사진 반영 2]: 발랄한 눈망울 + 볼터치 + 하얀 장갑 + 신발 신은 '감규리'
+            gamgyuri = new THREE.Group();
+            const jejuOrange = new THREE.MeshStandardMaterial({ color: 0xFF6B00, roughness: 0.4 });
+            const orangeRedMat = new THREE.MeshStandardMaterial({ color: 0xFF3D00 }); // 운동화 색상
+            const leafGreen = new THREE.MeshStandardMaterial({ color: 0x1B5E20 });
+
+            // 큰 구형 감귤 몸체
+            const orangeBody = new THREE.Mesh(new THREE.SphereGeometry(0.75, 32, 32), jejuOrange); orangeBody.position.y = 0.75; gamgyuri.add(orangeBody);
+            
+            // 꼭지 이파리
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8), leafGreen); stem.position.y = 1.5; gamgyuri.add(stem);
+            const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.15), leafGreen); leaf.position.set(0.15, 1.55, 0); leaf.rotation.z = 0.2; gamgyuri.add(leaf);
+
+            // 👀 사진과 똑같은 커다란 눈망울 (흰색 베이스 구체 + 검은 눈동자)
+            const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff });
+            const eyeBlack = new THREE.MeshBasicMaterial({ color: 0x000000 });
+            const leyeW = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), eyeWhite); leyeW.scale.set(1, 1.3, 0.5); leyeW.position.set(-0.18, 0.95, 0.62);
+            const reyeW = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), eyeWhite); reyeW.scale.set(1, 1.3, 0.5); reyeW.position.set(0.18, 0.95, 0.62);
+            const leyeB = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), eyeBlack); leyeB.position.set(-0.18, 0.92, 0.69);
+            const reyeB = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), eyeBlack); reyeB.position.set(0.18, 0.92, 0.69);
+            gamgyuri.add(leyeW, reyeW, leyeB, reyeB);
+
+            // 🧤 하얀 장갑을 낀 양손 손가락 볼터치 포즈 포지션
+            const handL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), whiteMat); handL.position.set(-0.75, 0.65, 0.4);
+            const handR = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), whiteMat); handR.position.set(0.75, 0.65, 0.4);
+            gamgyuri.add(handL, handR);
+
+            // 👟 주황/빨간색 귀여운 캐릭터 운동화 발
+            const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.28), orangeRedMat); shoeL.position.set(-0.25, 0.06, 0.1);
+            const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.28), orangeRedMat); shoeR.position.set(0.25, 0.06, 0.1);
+            gamgyuri.add(shoeL, shoeR);
+
+            gamgyuri.position.set(2.5, 0, 2); 
+            scene.add(gamgyuri);
+
+
+            // 🔮 [사진 반영 3]: 투명하게 교차된 밴드 질감의 화려한 엮은 구체 공
+            ball = new THREE.Group();
+            const wireFrameMat = new THREE.MeshBasicMaterial({ color: 0x444444, wireframe: true });
+            const baseSphere = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), wireFrameMat);
+            ball.add(baseSphere);
+
+            // 화려한 교차 컬러 리본 링들 추가 (핑크, 블루, 옐로우)
+            const pMat = new THREE.MeshStandardMaterial({ color: 0xFF1493 });
+            const bMat = new THREE.MeshStandardMaterial({ color: 0x00BFFF });
+            const yMat = new THREE.MeshStandardMaterial({ color: 0xFFD700 });
+            
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 8, 24), pMat); ring1.rotation.x = Math.PI/4;
+            const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 8, 24), bMat); ring2.rotation.y = Math.PI/4;
+            const ring3 = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 8, 24), yMat); ring3.rotation.z = Math.PI/3;
+            ball.add(ring1, ring2, ring3);
+
+            ball.position.set(0, 0.32, 2);
+            scene.add(ball);
+
+            animateThree();
+        }
+
+        function animateThree() {
+            requestAnimationFrame(animateThree);
+            introTimeline += 0.025;
+
+            const time = Date.now() * 0.005;
+
+            // 스테이지 1: 센터 공을 향해 달려와 옥신각신 부딪히는 액션 씬
+            if (introTimeline < 6) {
+                gonnarsaurus.position.x = THREE.MathUtils.lerp(-3, -0.7, Math.min(introTimeline / 3, 1));
+                gamgyuri.position.x = THREE.MathUtils.lerp(3, 0.7, Math.min(introTimeline / 3, 1));
+
+                if(introTimeline > 2.5) {
+                    gonnarsaurus.position.x += Math.sin(time * 7) * 0.12;
+                    gonnarsaurus.rotation.z = Math.sin(time * 6) * 0.15;
+                    
+                    gamgyuri.position.x -= Math.sin(time * 7) * 0.12;
+                    gamgyuri.rotation.z = -Math.sin(time * 6) * 0.15;
+                    
+                    ball.position.x = Math.sin(time * 9) * 0.25; 
+                    ball.rotation.y += 0.1;
+                }
+            } 
+            // 스테이지 2: 시원하게 아크 포물선을 그리며 골대로 날아가는 대형 슈팅!
+            else if (introTimeline >= 6 && introTimeline < 10) {
+                let shootProgress = (introTimeline - 6) / 3;
+                ball.position.z = THREE.MathUtils.lerp(2, -7, Math.min(shootProgress, 1));
+                ball.position.y = 0.32 + Math.sin(Math.min(shootProgress, 1) * Math.PI) * 2.5; 
+                ball.rotation.x -= 0.3;
+                ball.rotation.y += 0.2;
+
+                gonnarsaurus.position.y = Math.abs(Math.sin(time * 2.5)) * 0.4;
+                gamgyuri.position.y = Math.abs(Math.cos(time * 2.5)) * 0.4;
+            } 
+            // 스테이지 3: 골인 성공 스페셜 컬러 파티클 대폭발 및 본문 전환
+            else {
+                if(!isTransitioned) {
+                    document.getElementById('intro-title').innerText = "🎉 대형 컬러 엮은 볼 골인 성공! 🎉";
+                    createThreeFireworks();
+                    isTransitioned = true;
+                    
+                    setTimeout(() => {
+                        document.getElementById('main-header').scrollIntoView({ behavior: 'smooth' });
+                        document.getElementById('intro-ui').style.opacity = '0';
+                    }, 2000);
+                }
+                
+                gonnarsaurus.rotation.y += 0.08;
+                gamgyuri.rotation.y -= 0.08;
+                gonnarsaurus.position.y = Math.abs(Math.sin(time * 3.5)) * 0.6;
+                gamgyuri.position.y = Math.abs(Math.sin(time * 3.5)) * 0.6;
+            }
+
+            // 불꽃놀이 파티클 로직
+            fireworks.forEach((p, idx) => {
+                p.position.add(p.userData.velocity);
+                p.material.opacity -= 0.02;
+                if(p.material.opacity <= 0) {
+                    scene.remove(p);
+                    fireworks.splice(idx, 1);
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        function createThreeFireworks() {
+            // 첫번째 사진의 테마 컬러로 불꽃색 지정
+            const colors = [0xFF1493, 0x00BFFF, 0xFFD700, 0x9370DB, 0x4682B4];
+            for (let i = 0; i < 70; i++) {
+                const p = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.06, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: colors[Math.floor(Math.random()*colors.length)], transparent: true })
+                );
+                p.position.set(0, 3, -7);
+                p.userData.velocity = new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.4,
+                    (Math.random() - 0.1) * 0.5,
+                    (Math.random() - 0.5) * 0.4
+                );
+                scene.add(p);
+                fireworks.push(p);
+            }
+        }
+
+
+        /*********************************************************
+         * 3. Leaflet.js : 경기장 지도 매핑
+         *********************************************************/
+        function initMap() {
+            const stadiumCoords = [33.2481, 126.5093]; 
+            const map = L.map('map').setView(stadiumCoords, 15);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            L.marker(stadiumCoords).addTo(map)
+                .bindPopup('<b>제주월드컵경기장</b><br>글로벌 친선경기 특설 구장')
+                .openPopup();
+        }
+
+        window.onload = function() {
+            initThree();
+            initMap();
+        };
+
+        window.addEventListener('resize', () => {
+            const container = document.getElementById('intro-container');
+            if (camera && renderer) {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            }
+        });
+    </script>
+</body>
+</html>
